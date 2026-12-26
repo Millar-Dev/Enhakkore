@@ -97,8 +97,15 @@ describe('interests after sign-up', () => {
 
 describe('demo events', () => {
   test('demo events are listed, labelled and cannot be registered for', async () => {
-    const list = await api.request('GET', '/public/events?limit=60');
-    const demos = list.body.items.filter((e: { slug: string }) => e.slug.startsWith('demo-'));
+    // Every page: other test files add upcoming events, which can push a demo event past the first 60.
+    const items: { slug: string; isDemo: boolean; title: string }[] = [];
+    for (let page = 1, pages = 1; page <= pages; page += 1) {
+      const list = await api.request('GET', `/public/events?pageSize=60&page=${page}`);
+      assert.equal(list.status, 200, JSON.stringify(list.body));
+      items.push(...list.body.items);
+      pages = list.body.totalPages;
+    }
+    const demos = items.filter((e) => e.slug.startsWith('demo-'));
     assert.ok(demos.length >= 8, `found ${demos.length}`);
     assert.ok(demos.every((e: { isDemo: boolean; title: string }) => e.isDemo && /\(demo\)/.test(e.title)));
     const m = await api.register('demoreg');

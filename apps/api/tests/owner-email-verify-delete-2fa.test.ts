@@ -38,7 +38,7 @@ const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(
 
 describe('email verification', () => {
   test('sign-up emails a code; only its hash is stored; typing it verifies the address', async () => {
-    const m = await api.register('ev-happy');
+    const m = await api.register('ev-happy', { confirmed: false });
     const code = await waitForCode(m.email);
     const mail = [...verificationOutbox].reverse().find((x) => x.to === m.email)!;
     assert.match(mail.subject, /is your Enhakkore email code/);
@@ -68,8 +68,8 @@ describe('email verification', () => {
   });
 
   test("another member's code does not verify this account", async () => {
-    const a = await api.register('ev-a');
-    const b = await api.register('ev-b');
+    const a = await api.register('ev-a', { confirmed: false });
+    const b = await api.register('ev-b', { confirmed: false });
     const codeA = await waitForCode(a.email);
     await waitForCode(b.email);
     const r = await api.request('POST', '/auth/email/verify', { token: b.token, body: { code: codeA } });
@@ -81,7 +81,7 @@ describe('email verification', () => {
   });
 
   test('an expired code is refused; a new code works', async () => {
-    const m = await api.register('ev-expired');
+    const m = await api.register('ev-expired', { confirmed: false });
     const code = await waitForCode(m.email);
     await prisma.emailVerificationCode.updateMany({ where: { userId: m.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     const r = await api.request('POST', '/auth/email/verify', { token: m.token, body: { code } });
@@ -97,7 +97,7 @@ describe('email verification', () => {
   });
 
   test('five wrong codes lock it, even the right code then fails; a new email recovers', async () => {
-    const m = await api.register('ev-lock');
+    const m = await api.register('ev-lock', { confirmed: false });
     const code = await waitForCode(m.email);
     for (let i = 1; i <= 4; i += 1) {
       const r = await api.request('POST', '/auth/email/verify', { token: m.token, body: { code: wrong(code) } });
@@ -118,7 +118,7 @@ describe('email verification', () => {
   });
 
   test('parallel guesses cannot get past the five-guess limit', async () => {
-    const m = await api.register('ev-race');
+    const m = await api.register('ev-race', { confirmed: false });
     const code = await waitForCode(m.email);
     await Promise.all(
       Array.from({ length: 12 }, () => api.request('POST', '/auth/email/verify', { token: m.token, body: { code: wrong(code) } })),
@@ -128,7 +128,7 @@ describe('email verification', () => {
   });
 
   test('asking again retires the old code; one email a minute; five an hour', async () => {
-    const m = await api.register('ev-resend');
+    const m = await api.register('ev-resend', { confirmed: false });
     const first = await waitForCode(m.email);
 
     const tooSoon = await api.request('POST', '/auth/email/send-code', { token: m.token });
@@ -159,7 +159,7 @@ describe('email verification', () => {
   });
 
   test('a malformed code is refused before any guess is counted', async () => {
-    const m = await api.register('ev-shape');
+    const m = await api.register('ev-shape', { confirmed: false });
     await waitForCode(m.email);
     const r = await api.request('POST', '/auth/email/verify', { token: m.token, body: { code: '12ab' } });
     assert.equal(r.status, 422);

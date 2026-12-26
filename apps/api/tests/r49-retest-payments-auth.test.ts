@@ -167,6 +167,8 @@ function productionChild(envOverrides: Record<string, string | undefined>, depId
       const email = 'rt2-prod-' + Date.now() + Math.random().toString(36).slice(2, 6) + '@test.local';
       const reg = await j('POST', '/auth/register', { name: 'Prod Child', email, password: 'TestPass-123', accountType: 'TRAVELER', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1995-05-10' });
       const token = reg.body && reg.body.token;
+      // Owner decision 2B: bookings need a confirmed email; this case is about payments, so confirm it.
+      if (reg.body && reg.body.user) await prisma.user.update({ where: { id: reg.body.user.id }, data: { emailVerifiedAt: new Date() } });
       const dep0 = await prisma.tripDate.findUnique({ where: { id: process.env.RT_DEP } });
       const b0 = await prisma.booking.count(); const d0 = await prisma.donation.count();
       const b = await j('POST', '/bookings', { tripDateId: process.env.RT_DEP, travellers: 1, travellerDetails: [{ fullName: 'Prod Child' }], paymentMethod: 'CARD' }, token);

@@ -73,7 +73,11 @@ export interface Api {
     options?: { body?: unknown; token?: string | null; headers?: Record<string, string> },
   ): Promise<{ status: number; body: T }>;
   login(email: string, password?: string): Promise<string>;
-  register(prefix: string): Promise<{ token: string; email: string; id: string }>;
+  /**
+   * A new member account. Its email counts as confirmed (as if the member typed the code), because most tests
+   * are not about confirmation; pass `{ confirmed: false }` for a fresh, unconfirmed sign-up.
+   */
+  register(prefix: string, options?: { confirmed?: boolean }): Promise<{ token: string; email: string; id: string }>;
   /** Accepts a staff invitation link: sets the password and returns it. */
   acceptInvite(link: string): Promise<string>;
   close(): Promise<void>;
@@ -91,6 +95,7 @@ export async function startApi(): Promise<Api> {
   const base = `http://127.0.0.1:${port}/api`;
   const tokens = new Map<string, string>();
   let counter = 0;
+  let signUps: Promise<unknown> = Promise.resolve();
 
   async function request<T = any>(
     method: string,
@@ -100,7 +105,15 @@ export async function startApi(): Promise<Api> {
     const lifted = ASKS_FOR_CODE.test(path.split('?')[0]!) ? await markedAccounts(path, body, token) : [];
     if (lifted.length) await prisma.user.updateMany({ where: { id: { in: lifted }, totpSecret: TEST_2FA_MARK }, data: { totpEnabled: false } });
     try {
-      return await send<T>(method, path, { body, token, headers });
+      const result = await send<T>(method, path, { body, token, headers });
+      // Owner decision 2B: money, hosting and voting need a confirmed email. A test that signs up through
+      // the API is not about that (the confirmation tests use api.register(…, { confirmed: false })), so
+      // the new account is confirmed here, as if its code had been typed.
+      const created = (result.body as { user?: { id?: string } } | null)?.user?.id;
+      if (method === 'POST' && path.split('?')[0] === '/auth/register' && result.status === 201 && created) {
+        await prisma.user.update({ where: { id: created }, data: { emailVerifiedAt: new Date() } });
+      }
+      return result;
     } finally {
       if (lifted.length) {
         // Still marked (nothing reset or replaced it): on again.
@@ -148,21 +161,37 @@ export async function startApi(): Promise<Api> {
       const password = `Staff-${Math.random().toString(36).slice(2, 10)}-9`;
       const result = await request('POST', '/auth/reset-password', { body: { token, password } });
       if (result.status !== 200) throw new Error(`invite failed: ${result.status} ${JSON.stringify(result.body)}`);
+      // The invitation came by email, so the tests treat the address as confirmed (the product does not
+      // assume this; see the owner decision on invitations in the handover).
+      const invited = (result.body as { user?: { id?: string } } | null)?.user?.id;
+      if (invited) await prisma.user.update({ where: { id: invited }, data: { emailVerifiedAt: new Date() } });
       return password;
     },
-    async register(prefix) {
-      counter += 1;
-      const email = `${prefix}-${Date.now()}-${counter}@test.local`;
-      const result = await request<{ token: string; user: { id: string } }>('POST', '/auth/register', {
-        body: { name: `Test ${prefix}`, email, password: 'TestPass-123', accountType: 'TRAVELER', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1995-05-10' },
-      });
-      if (result.status !== 201) throw new Error(`register failed: ${result.status} ${JSON.stringify(result.body)}`);
-      return { token: result.body.token, email, id: result.body.user.id };
+    register(prefix, options) {
+      // Sign-ups run one after another, even when a test starts several at once. No test is about
+      // simultaneous sign-ups; they only set up a race elsewhere (seats, places, votes). On SQLite,
+      // which takes one writer at a time, several at once could be answered 503 "busy, try again"
+      // and fail the setup before the race under test began (seen once in nine full runs).
+      const run = signUps.then(() => signUp(prefix, options));
+      signUps = run.catch(() => undefined);
+      return run;
     },
     async close() {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
+
+  async function signUp(prefix: string, { confirmed = true }: { confirmed?: boolean } = {}) {
+    counter += 1;
+    const email = `${prefix}-${Date.now()}-${counter}@test.local`;
+    // `send`, not `request`: whether the account is confirmed is this option's decision.
+    const result = await send<{ token: string; user: { id: string } }>('POST', '/auth/register', {
+      body: { name: `Test ${prefix}`, email, password: 'TestPass-123', accountType: 'TRAVELER', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1995-05-10' },
+    });
+    if (result.status !== 201) throw new Error(`register failed: ${result.status} ${JSON.stringify(result.body)}`);
+    if (confirmed) await prisma.user.update({ where: { id: result.body.user.id }, data: { emailVerifiedAt: new Date() } });
+    return { token: result.body.token, email, id: result.body.user.id };
+  }
 }
 
 /** An upcoming, bookable departure of a published trip, with seats to spare. */
