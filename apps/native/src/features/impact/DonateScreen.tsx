@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
+import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
 import { tripWhatsApp, useSite } from '../travel/data';
@@ -49,6 +50,11 @@ export function DonateScreen({ projectSlug }: { projectSlug?: string }) {
         <Text variant="caption" weight="bold" tone="muted">{tr('donate.step1').toUpperCase()}</Text>
         {site.isPending ? (
           <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+        ) : site.isError && !site.data ? (
+          <View testID="donate-load-error" style={{ gap: t.space[2], paddingTop: t.space[2] }}>
+            <Text>{errorMessage(site.error)}</Text>
+            <Button label={tr('common.retry')} variant="secondary" onPress={() => void site.refetch()} />
+          </View>
         ) : accounts.length === 0 ? (
           <Text>{tr('donate.noAccounts')}</Text>
         ) : (

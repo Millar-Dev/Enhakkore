@@ -113,12 +113,12 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   return (
     <div className="pb-10" data-testid="explore">
       <HeroTop brand title="Explore" slides={[pagePhoto('explore', heroImage)]} lead={`Discover ${tab === 'activities' ? 'Activities' : tab === 'communities' ? 'Communities' : 'Events'}`} place={effectiveCountry ? countryName : 'every country'} tagline="Join · Meet · Play · Explore" testId="explore-hero">
-        <label className="inline-block" aria-label="Country">
-          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="explore-country" className="h-9 max-w-[12rem] rounded-full border border-white/45 bg-white/15 pl-3 pr-8 text-[0.8rem] font-semibold text-white backdrop-blur">
+        <div className="inline-block">
+          <Select aria-label="Country" value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="explore-country" className="h-9 max-w-[12rem] rounded-full border border-white/45 bg-white/15 pl-3 pr-8 text-[0.8rem] font-semibold text-white backdrop-blur">
             <option value="">🌍 All countries</option>
             {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
           </Select>
-        </label>
+        </div>
       </HeroTop>
       <div className="relative z-10 mx-auto -mt-7 max-w-5xl px-4">
       <form className="flex items-center gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
