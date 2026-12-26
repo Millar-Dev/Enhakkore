@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
-import { tryDecryptText } from '../lib/crypto';
+import { isSealed, tryDecryptText } from '../lib/crypto';
 import { REMOVED_PREFIX, cleanupFilesOf, uploadsMentioned } from './heldPostFiles';
 
 /**
@@ -150,7 +150,7 @@ function withAll(where: unknown, extra: unknown[]) {
 function recordMentionsAll(record: Record<string, unknown>, files: string[]): boolean {
   const texts = Object.values(record)
     .filter((v): v is string => typeof v === 'string')
-    .map((v) => (v.startsWith('v1:') ? `${v}\n${tryDecryptText(v) ?? ''}` : v));
+    .map((v) => (isSealed(v) ? `${v}\n${tryDecryptText(v) ?? ''}` : v));
   return files.every((assetId) => texts.some((t) => t.includes(assetId)));
 }
 

@@ -17,6 +17,31 @@ import { startMatchReminders } from './services/matchReminders';
 import { startReportReminders } from './services/reportReminders';
 import { startLiveFeed } from './services/liveFeed';
 import { startTopClubs } from './services/worldClubs';
+import { KeyConfigError, keyRing } from './lib/crypto';
+import { missingLegacyKeys } from './services/messageKeys';
+
+/*
+ * Encryption keys (docs/MESSAGE-ENCRYPTION-KEY-PLAN.md, section 2, item 3). In production the API
+ * refuses to start when the key ring is missing or wrong, or when values written before the ring
+ * exist and their legacy key is not set. Messages name the problem, never a key. If the database
+ * cannot be asked (it may be waking up), the check is logged and start-up goes on: nothing is
+ * rewritten at start, and a value without its key reads as "could not be decrypted".
+ */
+try {
+  keyRing();
+} catch (error) {
+  console.error(`[api] Refusing to start. ${error instanceof KeyConfigError ? error.message : 'The encryption keys could not be read.'}`);
+  process.exit(1);
+}
+if (env.isProduction) {
+  void missingLegacyKeys()
+    .then((problems) => {
+      if (!problems.length) return;
+      console.error(`[api] Refusing to start: ${problems.join('; ')}.`);
+      process.exit(1);
+    })
+    .catch(() => console.warn('[api] Could not check for values that need a legacy encryption key; continuing.'));
+}
 
 // Prefer IPv4 for outgoing requests: many hosts cannot route IPv6, which makes fetch() fail outright.
 dns.setDefaultResultOrder('ipv4first');

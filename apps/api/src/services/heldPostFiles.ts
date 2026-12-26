@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { env } from '../env';
-import { tryDecryptText } from '../lib/crypto';
+import { isSealed, tryDecryptText } from '../lib/crypto';
 import { prisma } from '../lib/prisma';
 import { UPLOAD_RULES, fileStorage, type UploadKind } from './storage';
 
@@ -167,7 +167,7 @@ function mentionsIn(text: string, into: Map<string, string>) {
 export function uploadsMentioned(text: string): { found: Map<string, string>; unreadable: boolean } {
   const found = new Map<string, string>();
   mentionsIn(text, found);
-  if (!text.startsWith('v1:')) return { found, unreadable: false };
+  if (!isSealed(text)) return { found, unreadable: false };
   const plain = tryDecryptText(text);
   if (plain === null) return { found, unreadable: true };
   mentionsIn(plain, found);

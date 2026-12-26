@@ -26,7 +26,7 @@ import { retryOnConflict } from '../lib/txConflict';
  * reported-message screen opens it (`readEvidence`), which needs
  * messages.view, a written reason, and writes a sensitive audit entry.
  */
-const MARK = /\n?\[evidence:(v1:[A-Za-z0-9_\-:]+)\]\s*$/;
+const MARK = /\n?\[evidence:(v[12]:[A-Za-z0-9_\-:]+)\]\s*$/;
 
 export interface MessageEvidence {
   messageId: string;

@@ -1,5 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { env } from '../env';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { decryptTotpSecret, encryptTotpSecret } from './crypto';
 import { prisma } from './prisma';
 
 /**
@@ -7,8 +7,8 @@ import { prisma } from './prisma';
  * authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
  * SHA-1, 30-second steps, 6 digits — the settings every app supports.
  *
- * Secrets are stored encrypted (AES-256-GCM) with a key derived from the
- * server's signing secret, so a database copy alone cannot generate codes.
+ * Secrets are stored encrypted (AES-256-GCM) on the key ring in lib/crypto,
+ * so a database copy alone cannot generate codes.
  */
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -126,22 +126,9 @@ export function otpauthUrl(secret: string, account: string): string {
   return `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 
-const key = () => createHash('sha256').update(`${env.jwtSecret}:totp`).digest();
-
-export function encryptSecret(secret: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key(), iv);
-  const data = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
-  return [iv, cipher.getAuthTag(), data].map((part) => part.toString('base64')).join('.');
-}
-
-export function decryptSecret(stored: string): string | null {
-  try {
-    const [iv, tag, data] = stored.split('.').map((part) => Buffer.from(part, 'base64'));
-    const decipher = createDecipheriv('aes-256-gcm', key(), iv!);
-    decipher.setAuthTag(tag!);
-    return Buffer.concat([decipher.update(data!), decipher.final()]).toString('utf8');
-  } catch {
-    return null;
-  }
-}
+/**
+ * Authenticator secrets are encrypted on the message key ring (lib/crypto: `t2:<keyId>:…`), with the
+ * legacy key for secrets stored before it. See docs/MESSAGE-ENCRYPTION-KEY-PLAN.md.
+ */
+export const encryptSecret = (secret: string): string => encryptTotpSecret(secret);
+export const decryptSecret = (stored: string): string | null => decryptTotpSecret(stored);

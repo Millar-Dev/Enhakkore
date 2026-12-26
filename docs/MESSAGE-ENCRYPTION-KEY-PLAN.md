@@ -1,6 +1,24 @@
 # Private-message encryption key: migration plan
 
-Status: **plan only.** Nothing here has been done to production. Each production step needs the owner's explicit approval.
+Status: **section 2 is built and tested on the development branch only** (owner decision 3B). Nothing here has been done to production: no production key, setting, database value or deployment has been touched. Each production step in section 4 needs the owner's separate, explicit approval.
+
+**Release warning.** Once this code is deployed, the production API **refuses to start** unless `MESSAGE_KEYS` is set, and (when old values exist) `MESSAGE_KEY_LEGACY_V1` and `TOTP_KEY_LEGACY` too. A merge or deployment without those settings would stop the API. `render.yaml` needs entries for these three variables (`sync: false`, values set by the owner); this session did not edit it.
+
+### Development status (what was built and how it was checked)
+
+| Item (section 2) | Where | Checked by |
+|---|---|---|
+| 1. Key ring `MESSAGE_KEYS`, first key encrypts, all decrypt | `apps/api/src/lib/crypto.ts` (`loadKeyRing`, `keyRing`) | `tests/message-keys.test.ts` |
+| 2. Labelled values `v2:<id>:…`, label authenticated (AES-GCM AAD) | `crypto.ts` | same; a relabelled value is refused |
+| 3. Fail closed at start-up in production | `crypto.ts` (ring check) and `apps/api/src/server.ts` (`missingLegacyKeys`) | same; errors name the problem, never a key |
+| 4. Explicit legacy keys `MESSAGE_KEY_LEGACY_V1`, `TOTP_KEY_LEGACY`; production never derives from `JWT_SECRET` | `crypto.ts` | same |
+| 5. Authenticator secrets on the ring (`t2:<id>:…`) | `crypto.ts`, `apps/api/src/lib/totp.ts` delegates | sign-in with a code before and after re-encryption |
+| 6. Restartable re-encryption job with `--dry-run` | `apps/api/src/services/messageKeys.ts`, `apps/api/scripts/reencrypt-messages.ts` | tests (idempotent, a row changed mid-run is skipped, unreadable values counted and never rewritten); and a run of the command on a scratch development database seeded with old-format values: 7 values (6 message, 1 authenticator) moved onto the new key, same text before and after, second run changed nothing |
+| 7. Tests | `apps/api/tests/message-keys.test.ts` (15 tests) | fail 15/15 on the old code, pass 15/15 on the new |
+
+Two choices made while building, for the owner to know:
+- Outside production, when `MESSAGE_KEYS` is not set, new values are still written the old way, so local and test setups keep working without new settings.
+- In production, if the database cannot be asked at start-up (it may be waking up), the legacy-key check is logged and start-up continues. The key-ring check itself always runs. A value whose key is missing reads as "[This message could not be decrypted]"; nothing is rewritten at start-up.
 
 ## 1. What the code does today
 
@@ -90,7 +108,7 @@ Status: **plan only.** Nothing here has been done to production. Each production
 
 ## 7. Owner decisions needed
 
-1. Approve the code change on the development branch (section 2).
+1. ~~Approve the code change on the development branch (section 2).~~ Approved (decision 3B) and built on the development branch; see the status table above.
 2. Who, besides the owner, may hold the keys, and where the two offline copies are kept.
 3. Confirm the rotation interval (12 months suggested).
 4. A date for the production steps in section 4, which require a deployment and a short maintenance window for the backup check.

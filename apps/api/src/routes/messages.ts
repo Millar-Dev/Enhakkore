@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
-import { decryptText, encryptText } from '../lib/crypto';
+import { decryptText, encryptText, isSealed } from '../lib/crypto';
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, detailsWithEvidence, evidenceOf, type MessageEvidence, fileReport, ALREADY_REPORTED } from '../services/reports';
@@ -57,7 +57,7 @@ async function loadDirect(id: string, userId: string) {
 
 function decodeAttachments(stored: string, encrypted: boolean): string[] {
   try {
-    const value = JSON.parse(encrypted && stored.startsWith('v1:') ? decryptText(stored) : stored);
+    const value = JSON.parse(encrypted && isSealed(stored) ? decryptText(stored) : stored);
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   } catch {
     return [];
