@@ -50,14 +50,25 @@ describe('the themes from before are kept', () => {
 describe('Monochrome', () => {
   const { light, dark } = colourThemes.monochrome;
   test('is the default', () => assert.equal(DEFAULT_THEME, 'monochrome'));
-  test('light is pure white with near-black words; dark is near-black with white words on charcoal', () => {
+  test('light is pure white with near-black words; dark is charcoal with white words', () => {
     assert.deepEqual([light.background, light.text], ['#FFFFFF', '#0A0A0A']);
-    assert.deepEqual([dark.background, dark.text], ['#0A0A0A', '#FFFFFF']);
+    assert.deepEqual([dark.background, dark.text], ['#161616', '#FFFFFF']);
     assert.ok(contrastRatio(dark.surface, dark.background) > 1.05);
   });
-  test('has no colour except red, green and the warning amber', () => {
-    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface'];
+  // Brand accents only. Main buttons, lines, chips, the header and the focus ring stay black and white.
+  const AMBER_ROLES = ['gold', 'goldPressed', 'goldSoft', 'highlight', 'highlightText', 'tabActive', 'headerAccent'];
+  test('has no colour except red, green, the warning colour and amber for brand accents', () => {
+    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface', ...AMBER_ROLES];
     for (const c of [light, dark]) for (const [role, value] of Object.entries(c)) if (value.startsWith('#') && !coloured.includes(role)) assert.equal(spread(value), 0, `${role} ${value}`);
+  });
+  test('the accents are the logo\'s warm amber', () => {
+    for (const c of [light, dark]) for (const role of AMBER_ROLES) {
+      const [r, g, b] = rgb(c[role as keyof typeof c]);
+      assert.ok(r > g && g > b && r - b > 20, `${role} ${c[role as keyof typeof c]} is not a warm amber`);
+    }
+  });
+  test('main buttons and the focus ring stay black and white', () => {
+    assert.deepEqual([light.primary, light.focus, dark.primary, dark.focus], ['#0A0A0A', '#0A0A0A', '#FFFFFF', '#FFFFFF']);
   });
 });
 

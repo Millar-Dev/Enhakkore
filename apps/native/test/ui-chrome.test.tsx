@@ -97,7 +97,7 @@ describe('ScreenHeader', () => {
     const subtitle = screen.getByTestId('hdr-subtitle');
     expect(subtitle).toHaveTextContent('Places, food and nights out');
     expect(flat(subtitle.props.style)).toMatchObject({ color: theme.colors.textMuted, fontSize: typeScale.body.size });
-    expect(flat(screen.getByText('Tanzania').props.style)).toMatchObject({ color: theme.colors.gold, textTransform: 'uppercase' });
+    expect(flat(screen.getByText('Tanzania').props.style)).toMatchObject({ color: theme.colors.highlightText, textTransform: 'uppercase' });
 
     // The account button is still there (same testID and name), after the screen's own actions.
     const account = screen.getByTestId('account-button');
@@ -549,8 +549,8 @@ describe('SectionHeader', () => {
 
     const link = screen.getByRole('button', { name: 'See all, Featured activities' });
     expect(link).toBe(screen.getByTestId('featured-action'));
-    expect(flat(screen.getByText('See all').props.style)).toMatchObject({ color: theme.colors.gold, fontSize: typeScale.label.size });
-    expect(chevrons.at(-1)).toMatchObject({ color: theme.colors.gold, size: layout.icon.sm });
+    expect(flat(screen.getByText('See all').props.style)).toMatchObject({ color: theme.colors.highlightText, fontSize: typeScale.label.size });
+    expect(chevrons.at(-1)).toMatchObject({ color: theme.colors.highlightText, size: layout.icon.sm });
     // 44 points high, and hitSlop takes it to the 48-point touch target.
     expect(link.props.hitSlop).toBe(2);
 

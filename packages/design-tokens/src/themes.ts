@@ -12,7 +12,8 @@ import { palettes, raspberry } from './redesign/tokens';
  *  - champagne-night   the website's look until now; the app's own light and dark
  *                      versions are the ones it had before Midnight Horizon
  *  - raspberry         the redesign's palette (redesign/tokens.ts)
- *  - monochrome        black and white, the default
+ *  - monochrome        the default: white pages, or charcoal in dark mode, black and
+ *                      white controls, and the logo's warm amber for brand accents only
  *
  * Red and green are not theme colours. Each theme only sets how light or dark
  * they are, so that they read on its own surfaces: `danger` is always a red
@@ -25,15 +26,29 @@ export const meaning = {
   dark: { danger: '#FF7B72', dangerSurface: '#3A1B1B', success: '#4CC38A', successSurface: '#12301F' },
 } as const;
 
+/**
+ * The logo's warm amber (its champagne gold, around #B08050), the one brand colour in
+ * Monochrome. It is only for accents: accent buttons, highlights, the chosen tab and
+ * accent words. Main buttons, lines, chips and the focus ring stay black and white.
+ */
+export const amber = {
+  /** A fill with near-black words on it, on white pages. */
+  fill: '#C29152', pressed: '#A87A3E', tint: '#F7EDDF',
+  /** Words and icons in amber on white or light grey. */
+  words: '#80551E',
+  /** A fill, and words or icons, on charcoal and on the black header. */
+  fillDark: '#D4A762', tintDark: '#3A3024', onDark: '#E0B87F',
+} as const;
+
 const monochromeLight: ThemeColors = {
   background: '#FFFFFF', surface: '#FFFFFF', surfaceRaised: '#F4F4F4', surfaceInverse: '#0A0A0A', surfaceField: '#FFFFFF',
   text: '#0A0A0A', textMuted: '#525252', textFaint: '#666666', textInverse: '#FFFFFF',
   border: '#E4E4E4', borderStrong: '#767676', borderControl: '#767676',
   primary: '#0A0A0A', onPrimary: '#FFFFFF', accent: '#F4F4F4', onAccent: '#0A0A0A',
-  header: '#0A0A0A', onHeader: '#FFFFFF', headerAccent: '#D6D6D6',
-  tabBar: '#FFFFFF', tabActive: '#0A0A0A', tabInactive: '#666666',
-  gold: '#0A0A0A', goldPressed: '#333333', goldSoft: '#EAEAEA', onGold: '#FFFFFF',
-  highlight: '#0A0A0A', onHighlight: '#FFFFFF', highlightText: '#0A0A0A', focus: '#0A0A0A',
+  header: '#0A0A0A', onHeader: '#FFFFFF', headerAccent: amber.onDark,
+  tabBar: '#FFFFFF', tabActive: amber.words, tabInactive: '#666666',
+  gold: amber.fill, goldPressed: amber.pressed, goldSoft: amber.tint, onGold: '#0A0A0A',
+  highlight: amber.fill, onHighlight: '#0A0A0A', highlightText: amber.words, focus: '#0A0A0A',
   gradientStart: '#3D3D3D', gradientEnd: '#0A0A0A',
   ...meaning.light, onStatus: '#FFFFFF',
   warning: '#8A4B00', warningSurface: '#FBF0DD', info: '#3D3D3D', infoSurface: '#EFEFEF',
@@ -42,19 +57,19 @@ const monochromeLight: ThemeColors = {
 };
 
 const monochromeDark: ThemeColors = {
-  background: '#0A0A0A', surface: '#171717', surfaceRaised: '#242424', surfaceInverse: '#FFFFFF', surfaceField: '#171717',
-  text: '#FFFFFF', textMuted: '#B8B8B8', textFaint: '#9C9C9C', textInverse: '#0A0A0A',
-  border: '#303030', borderStrong: '#7D7D7D', borderControl: '#7D7D7D',
-  primary: '#FFFFFF', onPrimary: '#0A0A0A', accent: '#242424', onAccent: '#FFFFFF',
-  header: '#171717', onHeader: '#FFFFFF', headerAccent: '#D6D6D6',
-  tabBar: '#0F0F0F', tabActive: '#FFFFFF', tabInactive: '#9C9C9C',
-  gold: '#FFFFFF', goldPressed: '#D9D9D9', goldSoft: '#333333', onGold: '#0A0A0A',
-  highlight: '#FFFFFF', onHighlight: '#0A0A0A', highlightText: '#FFFFFF', focus: '#FFFFFF',
+  background: '#161616', surface: '#1F1F1F', surfaceRaised: '#2A2A2A', surfaceInverse: '#FFFFFF', surfaceField: '#1F1F1F',
+  text: '#FFFFFF', textMuted: '#BDBDBD', textFaint: '#A3A3A3', textInverse: '#161616',
+  border: '#383838', borderStrong: '#858585', borderControl: '#858585',
+  primary: '#FFFFFF', onPrimary: '#161616', accent: '#2A2A2A', onAccent: '#FFFFFF',
+  header: '#1F1F1F', onHeader: '#FFFFFF', headerAccent: amber.onDark,
+  tabBar: '#1B1B1B', tabActive: amber.onDark, tabInactive: '#A3A3A3',
+  gold: amber.fillDark, goldPressed: amber.fill, goldSoft: amber.tintDark, onGold: '#161616',
+  highlight: amber.fillDark, onHighlight: '#161616', highlightText: amber.onDark, focus: '#FFFFFF',
   gradientStart: '#FFFFFF', gradientEnd: '#A3A3A3',
-  ...meaning.dark, onStatus: '#0A0A0A',
-  warning: '#F0B454', warningSurface: '#382B17', info: '#D6D6D6', infoSurface: '#2B2B2B',
+  ...meaning.dark, onStatus: '#161616',
+  warning: '#F0B454', warningSurface: '#382B17', info: '#D6D6D6', infoSurface: '#2E2E2E',
   scrim: 'rgba(0,0,0,0.72)', scrimSoft: 'rgba(0,0,0,0.5)', onImage: '#FFFFFF',
-  skeleton: '#242424', skeletonHighlight: '#303030',
+  skeleton: '#2A2A2A', skeletonHighlight: '#363636',
 };
 
 /** The redesign's palette by the app's roles. Raspberry fills; as words it needs the darker or lighter step. */
@@ -129,7 +144,8 @@ export function categoryColours(id: ColourThemeId, mode: ThemeName): Record<Cate
     const soft = { food: '#FFE6EF', stays: '#E3F0FF', venues: '#EEE7FD', attractions: '#E3F5EA' };
     return Object.fromEntries(Object.entries(category).map(([k, v]) => [k, { ...v, soft: soft[k as CategoryKey] }])) as Record<CategoryKey, { color: string; on: string; soft: string }>;
   }
+  // Kinds of place are supporting UI, so they stay black and white here, not amber.
   const c = colourThemes.monochrome[mode];
-  const one = { color: c.gold, on: c.onGold, soft: c.goldSoft };
+  const one = { color: c.primary, on: c.onPrimary, soft: mode === 'light' ? '#EAEAEA' : '#333333' };
   return { food: one, stays: one, venues: one, attractions: one };
 }

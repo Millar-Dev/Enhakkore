@@ -28,9 +28,9 @@ export const FALLBACK = {
   text: '#0A0A0A',
   textMuted: '#525252',
   border: '#E4E4E4',
-  gold: '#0A0A0A',
-  goldPressed: '#333333',
-  onGold: '#FFFFFF',
+  gold: '#C29152',
+  goldPressed: '#A87A3E',
+  onGold: '#0A0A0A',
   danger: '#C81E1E',
 };
 type Colours = typeof FALLBACK;

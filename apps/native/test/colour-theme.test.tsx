@@ -29,7 +29,7 @@ const state = (over: Partial<ThemeState> = {}): ThemeState => ({ enabled: ALL, d
 const without = (id: ThemeId) => ALL.filter((x) => x !== id);
 const offline = new TypeError('Network request failed');
 const switchedOff = new ApiError(409, 'theme_unavailable', 'Not available');
-const BLACK = '#0A0A0A';
+const CHARCOAL = '#161616';
 
 let store: KeyValueStore;
 beforeAll(() => initI18n('en'));
@@ -91,7 +91,7 @@ describe('the default', () => {
     expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe('#FFFFFF');
     await fireEvent.press(screen.getByTestId('theme-dark'));
     expect(shown()).toBe('monochrome/dark');
-    expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe(BLACK);
+    expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe(CHARCOAL);
   });
 
   it('is drawn without waiting for the server, and offline', async () => {
