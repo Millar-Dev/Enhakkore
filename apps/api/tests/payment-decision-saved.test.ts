@@ -316,6 +316,44 @@ describe('a saved receipt decision is never answered with an error', () => {
     else assert.deepEqual([after.paid, after.manual, after.ledger], [0, 0, 0]);
   });
 
+  test('a colleague decides first and the database is briefly busy when the loser re-reads the receipt: the loser gets 409 "already decided", never 503; one decision, money once', async () => {
+    const { booking, receipt } = await receiptFor('sd-reread');
+    const [a, b] = [await staffWith('sd-reread-a'), await staffWith('sd-reread-b')];
+    // Staff B opens the receipt while it is still open; before B's decision runs, staff A approves it.
+    const target = prisma.paymentReceipt as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const original = target.findUnique!;
+    let held = false;
+    let first: Awaited<ReturnType<typeof decide>> | undefined;
+    target.findUnique = async (...args: unknown[]) => {
+      const value = await original.apply(prisma.paymentReceipt, args);
+      if (!held && (args[0] as { include?: unknown })?.include) {
+        held = true;
+        first = await decide(receipt.id, { action: 'approve' }, a.token);
+      }
+      return value;
+    };
+    let late: Awaited<ReturnType<typeof decide>>;
+    try {
+      // B's decision then loses, and its re-read of the receipt meets one busy answer.
+      ({ result: late } = await failing(prisma.paymentReceipt, 'findUnique', (x) => Boolean(x?.select?.reviewedById), 1, () => decide(receipt.id, { action: 'reject', note: 'no' }, b.token)));
+    } finally {
+      target.findUnique = original;
+    }
+    assert.equal(first?.status, 200, `the colleague's approval is saved: ${JSON.stringify(first?.body)}`);
+    assert.equal(late.status, 409, `the loser is told "already decided", not "busy": ${late.status} ${JSON.stringify(late.body)}`);
+    assert.equal(late.body.error?.code, 'already_decided');
+    assert.equal((await prisma.paymentReceipt.findUniqueOrThrow({ where: { id: receipt.id } })).status, 'APPROVED');
+    assert.deepEqual(await money(booking.id), { paid: booking.totalAmount, manual: 1, ledger: 1, status: 'CONFIRMED' });
+  });
+
+  test('the database is briefly busy when the receipt is first opened: the decision still goes through once, not 503', async () => {
+    const { booking, receipt } = await receiptFor('sd-open');
+    const { result: res, failed } = await failing(prisma.paymentReceipt, 'findUnique', (x) => Boolean(x?.include), 1, () => decide(receipt.id, { action: 'approve' }));
+    assert.equal(failed, 1, 'the first read met one busy answer');
+    assert.equal(res.status, 200, `${res.status} ${JSON.stringify(res.body)}`);
+    assert.deepEqual(await money(booking.id), { paid: booking.totalAmount, manual: 1, ledger: 1, status: 'CONFIRMED' });
+  });
+
   test('when nothing fails, an approval below the deposit behaves exactly as before: recorded once, place not confirmed, traveller told the balance', async () => {
     const deposit = await departure();
     const amount = Math.max(1, Math.floor((deposit.trip.depositAmount ?? 1000) / 2));

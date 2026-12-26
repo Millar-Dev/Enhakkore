@@ -389,10 +389,12 @@ tripPaymentsAdmin.post(
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
     const input = decisionSchema.parse(req.body);
-    const receipt = await prisma.paymentReceipt.findUnique({
+    // Plain reads: a brief database race (SQLite's writer lock) is retried a few
+    // times instead of answering "busy, try again".
+    const receipt = await retryOnConflict(() => prisma.paymentReceipt.findUnique({
       where: { id: req.params.id },
       include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } }, refundDue: true } } },
-    });
+    }));
     if (!receipt) throw ApiError.notFound('Receipt not found.');
     if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status)) throw ApiError.unprocessable(`This receipt was already ${receipt.status.toLowerCase()}.`);
     if (input.action === 'reject' && !input.note) throw ApiError.badRequest('Give a reason — the traveller sees it.');
@@ -435,7 +437,9 @@ tripPaymentsAdmin.post(
       } catch (error) {
         const decided = error instanceof ApiError && error.code === 'already_decided';
         if (!decided && !isTransactionConflict(error)) throw error;
-        const now = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id }, select: { status: true, reviewedById: true } });
+        // Who decided? A busy database here must not turn a lost race into 503:
+        // the read is retried, so a colleague's decision is answered 409.
+        const now = await retryOnConflict(() => prisma.paymentReceipt.findUnique({ where: { id: receipt.id }, select: { status: true, reviewedById: true } }));
         if (!now || ['SUBMITTED', 'UNDER_VERIFICATION'].includes(now.status)) {
           if (decided) throw error;
           throw new ApiError(409, 'Another decision on this receipt is being saved. Refresh and try again.', 'decision_busy');
