@@ -119,3 +119,37 @@ test('slow responses time out', async () => {
   const client = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens(), fetchImpl: impl, timeoutMs: 30 });
   await assert.rejects(client.get('/health'), (e: unknown) => e instanceof ApiError && e.code === 'timeout');
 });
+
+test('email confirmation: asks once, then repeats the refused request once', async () => {
+  let confirmed = false;
+  const { impl, calls } = fakeFetch(() =>
+    confirmed ? { status: 201, body: { ok: true } } : { status: 403, body: { error: { code: 'email_unconfirmed', message: 'Confirm your email address to continue.' } } },
+  );
+  let asked = 0;
+  const client = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens('tok'), fetchImpl: impl, confirmEmail: async () => { asked += 1; confirmed = true; return true; } });
+  const [a, b] = await Promise.all([client.post('/voting/x/vote', { candidateId: 'c1' }), client.post('/bookings', { tripDateId: 'd1' })]);
+  assert.deepEqual(a, { ok: true });
+  assert.deepEqual(b, { ok: true });
+  assert.equal(asked, 1, 'requests refused together share one question');
+  assert.equal(calls.length, 4);
+  assert.equal(calls[2].init.body, calls[0].init.body, 'the same body is sent again');
+});
+
+test('email confirmation: cancelling, or no handler, gives the original error and no repeat', async () => {
+  const refuse = () => ({ status: 403, body: { error: { code: 'email_unconfirmed', message: 'Confirm your email address to continue.' } } });
+  const cancelled = fakeFetch(refuse);
+  const c1 = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens('tok'), fetchImpl: cancelled.impl, confirmEmail: async () => false });
+  await assert.rejects(c1.post('/bookings', {}), (e: unknown) => e instanceof ApiError && e.code === 'email_unconfirmed');
+  assert.equal(cancelled.calls.length, 1);
+
+  const none = fakeFetch(refuse);
+  const c2 = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens('tok'), fetchImpl: none.impl });
+  await assert.rejects(c2.post('/bookings', {}), (e: unknown) => e instanceof ApiError && e.code === 'email_unconfirmed');
+  assert.equal(none.calls.length, 1);
+
+  // Still refused after "confirming" (e.g. a stale answer): no loop, one repeat only.
+  const stubborn = fakeFetch(refuse);
+  const c3 = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens('tok'), fetchImpl: stubborn.impl, confirmEmail: async () => true });
+  await assert.rejects(c3.post('/bookings', {}), (e: unknown) => e instanceof ApiError && e.code === 'email_unconfirmed');
+  assert.equal(stubborn.calls.length, 2);
+});

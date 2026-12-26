@@ -1,3 +1,4 @@
+import { askEmailConfirm } from './emailGate';
 import { askReauth, heldReauthToken } from './reauth';
 
 /**
@@ -76,6 +77,8 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   token?: string | null;
   /** Internal: this is already the repeat after "Confirm it's you", so do not ask again. */
   reauthRetry?: boolean;
+  /** Internal: this is already the repeat after "Confirm your email", so do not ask again. */
+  emailRetry?: boolean;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -96,12 +99,25 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     ) {
       return send<T>(path, { ...options, reauthRetry: true });
     }
+    // Money, hosting and voting need a confirmed email: take the code over the same
+    // screen and, once confirmed, repeat the same request once (nothing was written).
+    if (
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.code === 'email_unconfirmed' &&
+      typeof window !== 'undefined' &&
+      !options.emailRetry &&
+      options.token === undefined &&
+      (await askEmailConfirm())
+    ) {
+      return request<T>(path, { ...options, emailRetry: true });
+    }
     throw error;
   }
 }
 
 async function send<T>(path: string, options: RequestOptions): Promise<T> {
-  const { body, revalidate, token: explicitToken, headers, reauthRetry: _retry, ...rest } = options;
+  const { body, revalidate, token: explicitToken, headers, reauthRetry: _retry, emailRetry: _emailRetry, ...rest } = options;
   const token = explicitToken !== undefined ? explicitToken : getToken();
   // Only the signed-in browser session ever carries a step-up token.
   const reauth = explicitToken === undefined ? heldReauthToken(token) : null;

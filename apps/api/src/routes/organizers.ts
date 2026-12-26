@@ -6,6 +6,7 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { parseObjects, stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { assertEmailConfirmed, requireConfirmedEmail } from '../services/emailGate';
 import { requireAuth, requireOrganizer } from '../middleware/auth';
 import { bookingsWithoutContacts } from '../services/deletedAccounts';
 import { notify } from '../services/notifications';
@@ -368,6 +369,8 @@ workspace.post(
   route(async (req, res) => {
     const input = tripSchema.parse(req.body);
     const organizerId = req.auth!.organizerId!;
+    // Owner decision 2B: submitting a trip for publication needs a confirmed email; saving a draft does not.
+    if (input.submit) await assertEmailConfirmed(req.auth!.id);
 
     const organizer = await prisma.organizer.findUniqueOrThrow({ where: { id: organizerId } });
     if (input.submit && organizer.verificationStatus !== 'VERIFIED') {
@@ -456,6 +459,8 @@ workspace.patch(
   '/trips/:id',
   route(async (req, res) => {
     const input = tripSchema.partial().parse(req.body);
+    // Owner decision 2B: submitting for publication needs a confirmed email; saving changes does not.
+    if (input.submit) await assertEmailConfirmed(req.auth!.id);
     const existing = await prisma.trip.findUnique({ where: { id: req.params.id } });
 
     if (!existing || existing.organizerId !== req.auth!.organizerId) {
@@ -518,6 +523,7 @@ workspace.patch(
 
 workspace.post(
   '/trips/:id/departures',
+  requireConfirmedEmail,
   route(async (req, res) => {
     const input = departureSchema.element.parse(req.body);
     const trip = await prisma.trip.findUnique({ where: { id: req.params.id } });

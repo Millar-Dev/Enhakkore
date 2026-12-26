@@ -19,6 +19,7 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { can, requireAuth, type AuthUser } from '../middleware/auth';
 import { defaultHostName, ownersHiddenFrom } from '../services/ownerPresence';
 import { recordActivity } from '../services/activity';
@@ -342,6 +343,7 @@ async function coHosts(usernames: string[], host: AuthUser): Promise<string[]> {
 
 hostBuilderRouter.post(
   '/publish',
+  requireConfirmedEmail,
   publishLimiter,
   route(async (req, res) => {
     const input = listingSchema.parse(req.body);

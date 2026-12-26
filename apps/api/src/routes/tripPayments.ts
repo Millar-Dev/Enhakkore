@@ -6,6 +6,7 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
 import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
 import { audit, auditRow } from '../services/audit';
@@ -141,6 +142,7 @@ const receiptSchema = z.object({
 tripPaymentsMember.post(
   '/applications/:reference/receipts',
   requireAuth,
+  requireConfirmedEmail,
   route(async (req, res) => {
     const input = receiptSchema.parse(req.body);
     const booking = await memberBooking(req.params.reference, req.auth!.id);
@@ -190,6 +192,7 @@ tripPaymentsMember.post(
 tripPaymentsMember.post(
   '/applications/:reference/mobile-money',
   requireAuth,
+  requireConfirmedEmail,
   route(async (req, res) => {
     const input = z.object({ provider: z.string().trim().max(40), phone: z.string().trim().min(9).max(20), amount: z.number().int().positive() }).parse(req.body);
     await memberBooking(req.params.reference, req.auth!.id);

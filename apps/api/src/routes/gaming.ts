@@ -18,6 +18,7 @@ import { randomToken, sha256 } from '../lib/crypto';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { parseObjects } from '../lib/json';
 import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
@@ -111,6 +112,7 @@ const tournamentSchema = z.object({
 gamingMember.post(
   '/tournaments',
   requireAuth,
+  requireConfirmedEmail,
   createLimiter,
   route(async (req, res) => {
     // Communities first: members create tournaments once the gaming communities are big enough.
@@ -446,6 +448,7 @@ const esportsSchema = z.object({
 gamingMember.post(
   '/esports-organisers',
   requireAuth,
+  requireConfirmedEmail,
   createLimiter,
   route(async (req, res) => {
     const input = esportsSchema.parse(req.body);

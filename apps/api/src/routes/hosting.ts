@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { EXPERIENCE_SECTIONS, ORGANISER_APPLICATION_LABELS, ORGANISER_APPLICATION_STATUSES } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
@@ -94,6 +95,7 @@ const applicationSchema = z.object({
 hostingMember.post(
   '/organiser-application',
   requireAuth,
+  requireConfirmedEmail,
   route(async (req, res) => {
     const input = applicationSchema.parse(req.body);
     const userId = req.auth!.id;

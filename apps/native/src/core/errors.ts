@@ -11,6 +11,8 @@ const BROAD_CODES = new Set(['error', 'conflict', 'unprocessable']);
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    // Shown only if the member closed the code sheet: "Confirm your email" (approved wording, no new phrase).
+    if (error.code === 'email_unconfirmed') return i18n.t('verifyEmail.title');
     if (!BROAD_CODES.has(error.code)) {
       const key = `errors.${error.code}`;
       if (i18n.exists(key)) return i18n.t(key);

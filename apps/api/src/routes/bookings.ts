@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { retryOnConflict } from '../lib/txConflict';
 import { requireAuth } from '../middleware/auth';
 import { createBooking, releaseBooking } from '../services/bookings';
@@ -51,6 +52,7 @@ const createSchema = z.object({
 
 bookingsRouter.post(
   '/',
+  requireConfirmedEmail,
   route(async (req, res) => {
     const input = createSchema.parse(req.body);
 

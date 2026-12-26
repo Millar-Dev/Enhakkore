@@ -24,6 +24,13 @@ export interface ClientOptions {
   language?: () => string | undefined;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /**
+   * Money, hosting and voting need a confirmed email: the API refuses them with 403
+   * `email_unconfirmed` before writing anything. When given, this is called (one call
+   * shared by requests refused together) to let the member type the emailed code over
+   * the same screen; if it resolves true, the same request is sent again once.
+   */
+  confirmEmail?: () => Promise<boolean>;
 }
 
 export interface RequestOptions {
@@ -84,8 +91,37 @@ export function createClient(options: ClientOptions): ApiClient {
   const doFetch = options.fetchImpl ?? fetch;
   const defaultTimeout = options.timeoutMs ?? 20_000;
   let ending = false;
+  let confirming: Promise<boolean> | null = null;
+
+  function askToConfirmEmail(): Promise<boolean> {
+    if (!options.confirmEmail) return Promise.resolve(false);
+    if (!confirming) {
+      confirming = options.confirmEmail().catch(() => false).finally(() => {
+        confirming = null;
+      });
+    }
+    return confirming;
+  }
 
   async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    try {
+      return await send<T>(method, path, opts);
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 403 &&
+        error.code === 'email_unconfirmed' &&
+        opts.token === undefined &&
+        (await askToConfirmEmail())
+      ) {
+        // Nothing was written by the refused request, so sending it again is safe.
+        return send<T>(method, path, opts);
+      }
+      throw error;
+    }
+  }
+
+  async function send<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
     const token = opts.token === undefined ? await options.tokens.get() : opts.token;
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (opts.body !== undefined && !(isFormData(opts.body))) headers['Content-Type'] = 'application/json';

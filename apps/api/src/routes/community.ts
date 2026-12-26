@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { assertEmailConfirmed, requireConfirmedEmail } from '../services/emailGate';
 import { alertNewReport, fileReport, ALREADY_REPORTED, reportTargetOf, detailsWithEvidence } from '../services/reports';
 import { recapReportTarget } from './recaps';
 import { returnSeats } from '../services/bookings';
@@ -151,6 +152,8 @@ communityRouter.post(
     if ((RESERVATION_TYPES as readonly string[]).includes(input.type) && !req.auth) {
       throw ApiError.unauthorized('Sign in or create a free account to send a reservation request.');
     }
+    // Owner decision 2B: reservations are money actions, so they need a confirmed email.
+    if ((RESERVATION_TYPES as readonly string[]).includes(input.type) && req.auth) await assertEmailConfirmed(req.auth.id);
     // A double tap, a retry on a slow connection or a second submit of the same
     // request returns the first one instead of creating a duplicate.
     const contact = req.auth?.id ? { userId: req.auth.id } : input.phone ? { phone: input.phone } : input.email ? { email: input.email } : null;
@@ -253,6 +256,7 @@ const applySchema = z.object({
 communityRouter.post(
   '/trips/apply',
   requireAuth,
+  requireConfirmedEmail,
   formLimiter,
   route(async (req, res) => {
     const input = applySchema.parse(req.body);
@@ -487,6 +491,8 @@ communityRouter.post(
     if (shown.price > 0 && !req.auth) {
       throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
     }
+    // Owner decision 2B: a paid ticket is a money action, so it needs a confirmed email. Free tickets stay open.
+    if (shown.price > 0 && req.auth) await assertEmailConfirmed(req.auth.id);
 
     // A busy database is retried, with the waits the other booking paths use (trip payments, the team's
     // registrations): a failed attempt is rolled back whole and every write below is conditional, so a retry

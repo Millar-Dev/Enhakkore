@@ -27,6 +27,7 @@ import { FONT_FILES } from '@/ui/fonts';
 import { useReducedMotion } from '@/ui/motion';
 import { ToastProvider } from '@/ui/Toast';
 import { ThemeSync } from '@/features/settings/ThemeSync';
+import { EmailConfirmSheetHost } from '@/features/account/EmailConfirmSheet';
 import { HeldPostSheetHost } from '@/features/moderation/HeldPostSheet';
 import { ConfirmProvider } from '@/ui/useConfirm';
 
@@ -72,6 +73,8 @@ export default function RootLayout() {
                 <RootNavigator />
                 {/* "Waiting for review" when a post is held for a moderator. */}
                 <HeldPostSheetHost />
+                {/* "Confirm your email" over the screen before money, hosting and voting. */}
+                <EmailConfirmSheetHost />
               </SessionProvider>
             </PersistQueryClientProvider>
           </ConfirmProvider>

@@ -5,6 +5,7 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { requireConfirmedEmail } from '../services/emailGate';
 import { textContains } from '../lib/search';
 import { actionLimiter } from '../middleware/rateLimits';
 import { assertPermission, requireAuth, requirePermission } from '../middleware/auth';
@@ -215,6 +216,7 @@ const voteLimiter = actionLimiter(60_000, 20, 'Too many votes in a short time. W
 votingRouter.post(
   '/:slug/vote',
   requireAuth,
+  requireConfirmedEmail,
   voteLimiter,
   route(async (req, res) => {
     const { candidateId } = z.object({ candidateId: z.string().min(1).max(40) }).parse(req.body);

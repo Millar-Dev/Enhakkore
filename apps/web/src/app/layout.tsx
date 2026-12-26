@@ -5,6 +5,7 @@ import { colourBootScript } from '@enhakkore/design-tokens/web-theme';
 import { getSite } from '@/lib/site';
 import { ThemeSync } from '@/components/site/ThemeSync';
 import { SessionProvider } from '@/lib/session';
+import { EmailConfirmSheetHost } from '@/components/auth/EmailConfirmSheet';
 import { ReauthSheetHost } from '@/components/auth/ReauthSheet';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { MessageBuzz } from '@/components/layout/MessageBuzz';
@@ -102,6 +103,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PushSync />
           {children}
           <ReauthSheetHost />
+          <EmailConfirmSheetHost />
         </SessionProvider>
         <AskSheetHost />
         <HeldPostSheetHost />
